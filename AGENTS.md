@@ -4,7 +4,7 @@ This is an API-only Laravel for Rust application that serves a GraphQL API. It h
 
 It is a **Rust port of [pokedex-api-ts](https://github.com/michaelmaysonet74/pokedex-api-ts)**. It is **GraphQL-only**: the TypeScript version's REST endpoints are not ported.
 
-> **Status:** the port has not started. The app currently boots with only the health route (`/up`). Sections marked _Planned_ describe the intended design; update them as each piece lands.
+> **Status:** `pokemonById` is ported (`POST /api/graphql`; the TypeScript app serves `/graphql`). `pokemonByName`, `pokemonByGeneration`, `listPokemon`, and caching are not. Sections marked _Planned_ describe the intended design; update them as each piece lands.
 
 ## Agent Rules
 
@@ -57,11 +57,12 @@ NEVER run `git commit` or `git push` until the user has reviewed the changes and
 | ---------------------- | --------------------------------------------------------------------------------------- |
 | `src/app.rs`           | Application configuration (`Application::configure()`): migrations, schema, and routing |
 | `src/config/`          | Application configuration structs (database, CORS, services)                            |
-| `src/graphql/`         | _Planned:_ GraphQL schema, query resolvers, and the `/graphql` handler                  |
-| `src/models/`          | _Planned:_ Pokémon models and their relationships                                       |
+| `src/routes/api.rs`    | API routes (`POST /api/graphql`)                                                        |
+| `src/graphql/`         | GraphQL schema, query resolvers, and the `/api/graphql` handler                         |
+| `src/models/`          | Pokémon models and their relationships                                                  |
 | `src/testing.rs`       | Test application setup (`refresh_database`, test env overrides)                         |
-| `database/migrations/` | Migrations (currently only the cache table)                                             |
-| `database/seeders/`    | Database seeders; will hold the test Pokémon                                            |
+| `database/migrations/` | Migrations for the cache table and the five Pokémon tables                              |
+| `database/seeders/`    | Database seeders; `pokemon` seeds the test Pokémon                                      |
 | `tests/`               | Feature and direct component tests (`#[laravel::test]`)                                 |
 
 ## Porting Strategy
@@ -77,26 +78,28 @@ The GraphQL API must match the TypeScript schema exactly (types, nullability, ar
 - Name lookups are exact and case-sensitive.
 - `pokemonByGeneration` and `listPokemon` are sorted by ID (explicit `ORDER BY`).
 - A negative `limit` is ignored; a negative `offset` is an error (SQLite accepts negative offsets, so this needs explicit handling).
-- A Pokémon missing required data returns `null` with a masked `"Unexpected error."`; in the list queries, it nulls the whole response.
+- A Pokémon missing required data returns `null` with a masked `"Unexpected error."`; in the list queries, it nulls the whole response. async-graphql doesn't propagate a failed non-null field's null to its parent (it drops just that field), so `complete` in `src/graphql/pokemon.rs` nulls the Pokémon by hand.
 - ID, name, and generation lookups are cached separately; not-found results and `listPokemon` are not cached.
 
 ## Request Flow (planned)
 
 ```
-Client → Laravel router → /graphql handler → async-graphql schema → resolvers → models → PostgreSQL
-                                                                       ↓
-                                                                 Cache hit / miss
+Client → Laravel router → /api/graphql handler → async-graphql schema → resolvers → models → PostgreSQL
+                                                                           ↓
+                                                                     Cache hit / miss
 ```
 
 ## Data
 
-Production data lives in a Supabase-hosted PostgreSQL database shared with the TypeScript app. Five tables:
+Production data lives in a Supabase-hosted PostgreSQL database shared with the TypeScript app. Its real column types differ from the TypeScript app's Drizzle schema, and the migrations follow production: every `id` and `pokemon_id` is `int8` (`i64`, converted to GraphQL's 32-bit `Int`). Five tables:
 
-- `pokemon`: `types`, `immunities`, `resistances`, and `weaknesses` are `jsonb` string arrays, read as `db::Json<Vec<String>>`.
-- `abilities`: many per Pokémon.
+- `pokemon`: `types`, `immunities`, `resistances`, and `weaknesses` are `jsonb` string arrays, read as the `Types` newtype.
+- `abilities`: many per Pokémon. `effect` is nullable.
 - `base_stats`: one per Pokémon. There's no `total` column; GraphQL's `total` is computed.
-- `evolution_chains`: one per Pokémon. `from` and `to` are `jsonb`; an empty `from` object means no previous stage.
+- `evolution_chains`: one per Pokémon. `from` and `to` are nullable `jsonb` (`to` must not be `jsonb[]`: laravel-rust can't decode Postgres arrays); an empty `from` object means no previous stage.
 - `measurements`: one per Pokémon.
+
+`DATABASE_URL` points at Supabase's transaction pooler (port 6543), which doesn't support named prepared statements, so it must end with `?statement_cache_capacity=0`. Without it, queries fail with `prepared statement "s1" already exists`.
 
 Tests use a throwaway SQLite database through `refresh_database`, so the models must avoid Postgres-only column types.
 
@@ -107,7 +110,7 @@ Tests use a throwaway SQLite database through `refresh_database`, so the models 
 | Language       | Rust (edition 2024, `rust-version = "1.99"`) |
 | Framework      | Laravel for Rust (`laravel-rust` v0.3)       |
 | Database       | PostgreSQL (Supabase); SQLite for tests      |
-| GraphQL server | _Planned:_ async-graphql v7.2                |
+| GraphQL server | async-graphql v7.2                           |
 | Allocator      | mimalloc                                     |
 
 `laravel-rust` is used with `default-features = false`, so Inertia and MiniJinja views are not compiled in.
