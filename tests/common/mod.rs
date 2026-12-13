@@ -1,6 +1,3 @@
-// Each test file compiles this module on its own, and none uses every helper.
-#![allow(dead_code)]
-
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
