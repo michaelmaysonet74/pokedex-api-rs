@@ -1,5 +1,4 @@
 use async_graphql::{Context, ID, Object, PathSegment, Result, ServerError, SimpleObject};
-use laravel::prelude::*;
 use serde_json::Value;
 
 use crate::models::{Ability, BaseStats, EvolutionChain, EvolutionNode, Measurement, Pokemon};
@@ -15,13 +14,22 @@ impl PokemonQuery {
         id: i32,
     ) -> Result<Option<PokemonObject>> {
         let pokemon = Pokemon::query()
-            .with((
-                Pokemon::abilities.query(|abilities| abilities.order_by(Ability::id.asc())),
-                Pokemon::base_stats,
-                Pokemon::evolution_chain,
-                Pokemon::measurement,
-            ))
+            .scope(Pokemon::with_details)
             .find(i64::from(id))
+            .await?;
+
+        Ok(pokemon.and_then(|pokemon| complete(ctx, PokemonObject(pokemon))))
+    }
+
+    async fn pokemon_by_name(
+        &self,
+        ctx: &Context<'_>,
+        name: String,
+    ) -> Result<Option<PokemonObject>> {
+        let pokemon = Pokemon::query()
+            .scope(Pokemon::with_details)
+            .filter(Pokemon::name.eq(name))
+            .first()
             .await?;
 
         Ok(pokemon.and_then(|pokemon| complete(ctx, PokemonObject(pokemon))))

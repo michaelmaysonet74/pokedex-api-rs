@@ -1,5 +1,5 @@
-use laravel::db;
-use laravel::model::{HasMany, HasOne, model};
+use laravel::db::{self, Builder};
+use laravel::model::{HasMany, HasOne, Relation, model};
 use serde::{Deserialize, Serialize};
 
 use crate::models::{Ability, BaseStats, EvolutionChain, Measurement};
@@ -25,6 +25,18 @@ pub struct Pokemon {
     pub evolution_chain: HasOne<Option<EvolutionChain>>,
     #[has_one]
     pub measurement: HasOne<Option<Measurement>>,
+}
+
+impl Pokemon {
+    /// Eager loads every relationship the GraphQL `Pokemon` type exposes.
+    pub fn with_details(query: Builder<Pokemon>) -> Builder<Pokemon> {
+        query.with((
+            Pokemon::abilities.query(|abilities| abilities.order_by(Ability::id.asc())),
+            Pokemon::base_stats,
+            Pokemon::evolution_chain,
+            Pokemon::measurement,
+        ))
+    }
 }
 
 /// Pokémon type names such as "Grass", stored as a JSON array.
