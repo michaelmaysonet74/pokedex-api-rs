@@ -2,7 +2,7 @@
 
 GraphQL microservice for fetching Pokémon data, built with [Laravel for Rust](https://laravel.com/rust/docs) and backed by PostgreSQL. It's a Rust port of [pokedex-api-ts](https://github.com/michaelmaysonet74/pokedex-api-ts), serving the same GraphQL API.
 
-> **Status:** work in progress. The GraphQL API below is being ported one query at a time; for now the app serves only its health check at `/up`.
+> **Status:** work in progress. The GraphQL API below is being ported one query at a time; `pokemonById` and `pokemonByName` work so far.
 
 ## Getting Started
 
@@ -39,7 +39,7 @@ curl http://127.0.0.1:8000/up
 
 ## GraphQL API
 
-- URL: `/graphql`
+- URL: `/api/graphql`
 - Method: `POST`
 
 ### Queries
@@ -74,7 +74,7 @@ query {
 Example request with `curl`:
 
 ```sh
-curl -X POST "http://127.0.0.1:8000/graphql" \
+curl -X POST "http://127.0.0.1:8000/api/graphql" \
   -H "Content-Type: application/json" \
   -d '{"query": "{ pokemonById(id: 25) { id name types } }"}'
 ```

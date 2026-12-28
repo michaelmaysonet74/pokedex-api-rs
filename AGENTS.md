@@ -4,7 +4,7 @@ This is an API-only Laravel for Rust application that serves a GraphQL API. It h
 
 It is a **Rust port of [pokedex-api-ts](https://github.com/michaelmaysonet74/pokedex-api-ts)**. It is **GraphQL-only**: the TypeScript version's REST endpoints are not ported.
 
-> **Status:** `pokemonById` is ported (`POST /api/graphql`; the TypeScript app serves `/graphql`). `pokemonByName`, `pokemonByGeneration`, `listPokemon`, and caching are not. Sections marked _Planned_ describe the intended design; update them as each piece lands.
+> **Status:** `pokemonById` and `pokemonByName` are ported (`POST /api/graphql`; the TypeScript app serves `/graphql`). `pokemonByGeneration`, `listPokemon`, and caching are not. Sections marked _Planned_ describe the intended design; update them as each piece lands.
 
 ## Agent Rules
 
